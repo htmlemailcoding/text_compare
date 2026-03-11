@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Text Diff Side-by-Side Compare</title>
+    <style>
+        :root {
+            --bg: #f4f7f9;
+            --border: #d1d5da;
+            --added-bg: #dbffdf;
+            --added-text: #116329;
+            --removed-bg: #ffe3e6;
+            --removed-text: #a91e2c;
+            --accent: #0969da;
+            --space-viz: #cbd5e0;
+        }
+
+        body {
+            font-family: -apple-system, system-ui, sans-serif;
+            background-color: var(--bg);
+            padding: 20px;
+            margin: 0;
+        }
+
+        .app-container {
+            max-width: 1300px;
+            margin: 0 auto;
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        .pane-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 150px;
+            box-sizing: border-box;
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-family: "SFMono-Regular", Consolas, monospace;
+            font-size: 13px;
+        }
+
+        button {
+            display: block;
+            margin: 20px auto;
+            padding: 12px 30px;
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        /* The Output Grid */
+        .diff-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: #fff;
+            font-family: "SFMono-Regular", Consolas, monospace;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .diff-pane {
+            padding: 15px;
+            white-space: pre-wrap; /* Preserves all spaces/newlines */
+            word-break: break-all;
+        }
+
+        .diff-pane:first-child { border-right: 1px solid var(--border); background: #fafafa; }
+
+        /* Highlighting */
+        .added { background-color: var(--added-bg); color: var(--added-text); }
+        .removed { background-color: var(--removed-bg); color: var(--removed-text); text-decoration: line-through; }
+        
+        /* Visualizing invisible characters */
+        .special-char {
+            border: 1px dotted #999;
+            font-size: 10px;
+            padding: 0 2px;
+            margin: 0 1px;
+            border-radius: 3px;
+            vertical-align: middle;
+            background: #eee;
+            color: #444;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <h2 style="text-align:center">Text Diff</h2>
+    
+    <div class="pane-container">
+        <div>
+            <label>Original</label>
+            <textarea id="text1">Hello World</textarea>
+        </div>
+        <div>
+            <label>Revised</label>
+            <textarea id="text2">Hello  Word&zwnj;</textarea>
+        </div>
+    </div>
+
+    <button onclick="compareText()">Compare</button>
+
+    <div class="diff-grid" id="output">
+        <div class="diff-pane" style="color: #999">Original text results...</div>
+        <div class="diff-pane" style="color: #999">Revised text results...</div>
+    </div>
+</div>
+
+<script>
+    function visualize(str) {
+        return str
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/\u200B/g, '<span class="special-char">ZWSP</span>')
+            .replace(/\u200C/g, '<span class="special-char">ZWNJ</span>')
+            .replace(/\u200D/g, '<span class="special-char">ZWJ</span>')
+            .replace(/\u00A0/g, '<span class="special-char">NBSP</span>');
+    }
+
+    function compareText() {
+        // Use raw values, no trimming
+        const s1 = document.getElementById('text1').value;
+        const s2 = document.getElementById('text2').value;
+        const output = document.getElementById('output');
+
+        // Character-by-character simple diff
+        let i = 0, j = 0;
+        let leftHTML = "";
+        let rightHTML = "";
+
+        while (i < s1.length || j < s2.length) {
+            const char1 = s1[i];
+            const char2 = s2[j];
+
+            if (char1 === char2) {
+                leftHTML += visualize(char1);
+                rightHTML += visualize(char2);
+                i++; j++;
+            } else {
+                // Peek ahead to see if it's an addition or removal
+                if (j < s2.length && !s1.substring(i).includes(char2)) {
+                    leftHTML += ""; // Nothing on left
+                    rightHTML += `<span class="added">${visualize(char2)}</span>`;
+                    j++;
+                } else if (i < s1.length && !s2.substring(j).includes(char1)) {
+                    leftHTML += `<span class="removed">${visualize(char1)}</span>`;
+                    rightHTML += ""; // Nothing on right
+                    i++;
+                } else {
+                    // Mismatch/Swap
+                    if(i < s1.length) {
+                        leftHTML += `<span class="removed">${visualize(char1)}</span>`;
+                        i++;
+                    }
+                    if(j < s2.length) {
+                        rightHTML += `<span class="added">${visualize(char2)}</span>`;
+                        j++;
+                    }
+                }
+            }
+        }
+
+        output.innerHTML = `
+            <div class="diff-pane">${leftHTML}</div>
+            <div class="diff-pane">${rightHTML}</div>
+        `;
+    }
+</script>
+
+</body>
+</html>
